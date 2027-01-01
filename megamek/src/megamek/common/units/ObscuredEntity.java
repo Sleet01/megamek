@@ -93,6 +93,21 @@ public class ObscuredEntity implements IContact, Serializable {
         this.personnelLevel = personnelLevel;
     }
 
+    /**
+     * Utility method to return all the backing entities of an ArrayList of ObscuredEntities in the same
+     * type of collection.
+     * @param list      ArrayList of ObscuredEntities
+     * @return          ArrayList of the backing Entity entries, in the same order
+     */
+    public static ArrayList<Entity> getEntityArrayList(ArrayList<ObscuredEntity> list) {
+        ArrayList<Entity> entityList = new ArrayList(list.size());
+
+        for (ObscuredEntity oEntity : list) {
+            entityList.add(oEntity.getEntity());
+        }
+        return entityList;
+    }
+
     public int getForcesLevel() {
         return forcesLevel;
     }

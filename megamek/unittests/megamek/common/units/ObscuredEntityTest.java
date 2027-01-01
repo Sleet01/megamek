@@ -40,6 +40,7 @@ import megamek.common.equipment.WeaponMounted;
 import megamek.common.loaders.MekSummary;
 import megamek.common.loaders.MekSummaryCache;
 import megamek.testUtilities.MMTestUtilities;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -47,6 +48,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.function.Function;
+import java.lang.System;
 
 import static java.lang.Thread.sleep;
 import static org.junit.jupiter.api.Assertions.*;
@@ -54,17 +56,26 @@ import static org.junit.jupiter.api.Assertions.*;
 class ObscuredEntityTest {
     private static MekSummaryCache cache;
 
+    @BeforeAll
+    static void beforeAll() {
+        MekSummaryCache.rebuildUnitData(true);
+        MekSummaryCache tempCache = MekSummaryCache.getInstance();
+        while (tempCache.isLoading() && !tempCache.isInitialized()) {
+            try {
+                sleep(100);
+            } catch (InterruptedException e) {
+                System.out.println("Interrupted while reloading cache!");
+                System.out.flush();
+            }
+        }
+    }
+
     // Unfortunately we have to rebuild before _each test_ or we can encounter issues caused by concurrent
     // execution with caches in different states.  This only occurs when running multiple tests packages,
     // so is difficult to pin down.
     @BeforeEach
-    void beforeEach() throws InterruptedException {
-        EquipmentType.initializeTypes();
+    void beforeEach() {
         cache = MekSummaryCache.getInstance(true);
-        MekSummaryCache.refreshUnitData(true);
-        while (!cache.isInitialized()) {
-            sleep(100);
-        }
     }
 
     @Test
@@ -192,43 +203,53 @@ class ObscuredEntityTest {
 
     @Test
     void hideEntityNameShortNameRyoken() {
-        Mek ryoken = (Mek) cache.getMek("Ryoken (Stormcrow) D").loadEntity();
-        assertNotNull(ryoken);
+        MekSummary wolverineLoaded = cache.getMek("Wolverine WVR-6R");
+        if (wolverineLoaded == null) {
+            String msg = String.format("MekSummary cache state: Initialized: %s, Loading: %s, count: %d",
+                  cache.isInitialized(), cache.isLoading(), cache.getCacheCount());
+            System.out.println(msg);
+            System.out.flush();
+            fail();
+        }
+
+        Mek wolverine = (Mek) wolverineLoaded.loadEntity();
+        assertNotNull(wolverine);
+
         int forcesLevel = 12;
 
         // Set up the function that will create a new name in case the level is too low.
         // With our pre-fetch at the start of this file, this should not be empty.
         Function<Integer, String> altShort = (level) -> {
-            int length = ryoken.getShortName().length();
+            int length = wolverine.getShortName().length();
             MekSummary[] summaries = MekSummaryCache.getInstance(true).getAllMeks();
             MekSummary fakeEntity = summaries[(length * level * level) % summaries.length];
             return fakeEntity.loadEntity().getShortName();
         };
 
         // Start with max level
-        String hiddenShort = ObscuredEntity.hideEntityName(ryoken.getShortName(), forcesLevel, altShort);
-        assertEquals(ryoken.getShortName(), hiddenShort);
+        String hiddenShort = ObscuredEntity.hideEntityName(wolverine.getShortName(), forcesLevel, altShort);
+        assertEquals(wolverine.getShortName(), hiddenShort);
 
         // Drop to level 6
         forcesLevel = 6;
-        hiddenShort = ObscuredEntity.hideEntityName(ryoken.getShortName(), forcesLevel, altShort);
-        assertEquals("Ryoken (St██████████", hiddenShort);
+        hiddenShort = ObscuredEntity.hideEntityName(wolverine.getShortName(), forcesLevel, altShort);
+        assertEquals("Wolverin████████", hiddenShort);
 
         // Drop to level 0
         forcesLevel = 0;
-        hiddenShort = ObscuredEntity.hideEntityName(ryoken.getShortName(), forcesLevel, altShort);
-        assertEquals("████████████████████", hiddenShort);
+        hiddenShort = ObscuredEntity.hideEntityName(wolverine.getShortName(), forcesLevel, altShort);
+        assertEquals("████████████████", hiddenShort);
 
         // Drop to level -6 - result should be a partially-hidden _different_ unit name
         forcesLevel = -6;
-        hiddenShort = ObscuredEntity.hideEntityName(ryoken.getShortName(), forcesLevel, altShort);
-        assertEquals("Wraith Battle█████████████", hiddenShort);
+        hiddenShort = ObscuredEntity.hideEntityName(wolverine.getShortName(), forcesLevel, altShort);
+        assertEquals("Trinity Medium Battle Ar█████████████████████████", hiddenShort);
 
 
         // Drop to level -12 - result should be a completely different unit name again
         forcesLevel = -12;
-        hiddenShort = ObscuredEntity.hideEntityName(ryoken.getShortName(), forcesLevel, altShort);
-        assertEquals("Plasma Rifle Turret (Quad)", hiddenShort);
+        hiddenShort = ObscuredEntity.hideEntityName(wolverine.getShortName(), forcesLevel, altShort);
+        assertEquals("Large Chemical Laser Turret (Quad)", hiddenShort);
     }
 
     @Test
@@ -263,12 +284,12 @@ class ObscuredEntityTest {
         // Drop to level -6 - result should be a partially-hidden _different_ unit name
         forcesLevel = -6;
         hiddenShort = ObscuredEntity.hideEntityName(archer.getShortName(), forcesLevel, altShort);
-        assertEquals("Phalanx Battle ███████████████", hiddenShort);
+        assertEquals("Nephilim Assault Batt█████████████████████", hiddenShort);
 
         // Drop to level -12 - result should be a completely different unit name again
         forcesLevel = -12;
         hiddenShort = ObscuredEntity.hideEntityName(archer.getShortName(), forcesLevel, altShort);
-        assertEquals("Lightning LTN-G16O", hiddenShort);
+        assertEquals("Defiance DFC-OB", hiddenShort);
     }
 
     @Test
