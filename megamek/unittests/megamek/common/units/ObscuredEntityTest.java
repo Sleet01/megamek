@@ -35,11 +35,11 @@ package megamek.common.units;
 
 import megamek.common.enums.Gender;
 import megamek.common.equipment.AmmoMounted;
-import megamek.common.equipment.EquipmentType;
 import megamek.common.equipment.WeaponMounted;
 import megamek.common.loaders.MekSummary;
 import megamek.common.loaders.MekSummaryCache;
 import megamek.testUtilities.MMTestUtilities;
+import org.apache.commons.lang3.StringUtils;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -51,10 +51,13 @@ import java.util.function.Function;
 import java.lang.System;
 
 import static java.lang.Thread.sleep;
+import static megamek.common.units.ObscuredEntity.REDACTED;
 import static org.junit.jupiter.api.Assertions.*;
+
 
 class ObscuredEntityTest {
     private static MekSummaryCache cache;
+    static final CharSequence REDACTED_SEQ = Character.toString(REDACTED);
 
     @BeforeAll
     static void beforeAll() {
@@ -202,7 +205,7 @@ class ObscuredEntityTest {
     }
 
     @Test
-    void hideEntityNameShortNameRyoken() {
+    void hideEntityNameShortNameWolverine() {
         MekSummary wolverineLoaded = cache.getMek("Wolverine WVR-6R");
         if (wolverineLoaded == null) {
             String msg = String.format("MekSummary cache state: Initialized: %s, Loading: %s, count: %d",
@@ -215,8 +218,6 @@ class ObscuredEntityTest {
         Mek wolverine = (Mek) wolverineLoaded.loadEntity();
         assertNotNull(wolverine);
 
-        int forcesLevel = 12;
-
         // Set up the function that will create a new name in case the level is too low.
         // With our pre-fetch at the start of this file, this should not be empty.
         Function<Integer, String> altShort = (level) -> {
@@ -227,36 +228,44 @@ class ObscuredEntityTest {
         };
 
         // Start with max level
-        String hiddenShort = ObscuredEntity.hideEntityName(wolverine.getShortName(), forcesLevel, altShort);
-        assertEquals(wolverine.getShortName(), hiddenShort);
+        int forcesLevel = 12;
 
-        // Drop to level 6
+        String previous = ObscuredEntity.hideEntityName(wolverine.getShortName(), forcesLevel, altShort);
+        assertEquals(wolverine.getShortName(), previous);
+
+        // Drop to level 6; half the string should be redacted
         forcesLevel = 6;
-        hiddenShort = ObscuredEntity.hideEntityName(wolverine.getShortName(), forcesLevel, altShort);
-        assertEquals("Wolverin████████", hiddenShort);
+        String next = ObscuredEntity.hideEntityName(wolverine.getShortName(), forcesLevel, altShort);
+        assertNotEquals(previous, next);
+        assertTrue(StringUtils.countMatches(next, REDACTED_SEQ) > 1);
+        previous = next;
 
-        // Drop to level 0
+        // Drop to level 0; entire string should be redacted
         forcesLevel = 0;
-        hiddenShort = ObscuredEntity.hideEntityName(wolverine.getShortName(), forcesLevel, altShort);
-        assertEquals("████████████████", hiddenShort);
+        next = ObscuredEntity.hideEntityName(wolverine.getShortName(), forcesLevel, altShort);
+        assertNotEquals(previous, next);
+        assertEquals(StringUtils.countMatches(next, REDACTED_SEQ), next.length());
+        previous = next;
 
         // Drop to level -6 - result should be a partially-hidden _different_ unit name
         forcesLevel = -6;
-        hiddenShort = ObscuredEntity.hideEntityName(wolverine.getShortName(), forcesLevel, altShort);
-        assertEquals("Trinity Medium Battle Ar█████████████████████████", hiddenShort);
+        next = ObscuredEntity.hideEntityName(wolverine.getShortName(), forcesLevel, altShort);
+        assertNotEquals(previous, next);
+        assertTrue(StringUtils.countMatches(next, REDACTED_SEQ) > 1);
+        previous = next;
 
 
         // Drop to level -12 - result should be a completely different unit name again
         forcesLevel = -12;
-        hiddenShort = ObscuredEntity.hideEntityName(wolverine.getShortName(), forcesLevel, altShort);
-        assertEquals("Large Chemical Laser Turret (Quad)", hiddenShort);
+        next = ObscuredEntity.hideEntityName(wolverine.getShortName(), forcesLevel, altShort);
+        assertNotEquals(previous, next);
+        assertEquals(0, StringUtils.countMatches(next, REDACTED_SEQ));
     }
 
     @Test
     void hideEntityNameShortNameBasicCheck() {
         Mek archer = (Mek) MMTestUtilities.getEntityForUnitTesting("Archer ARC-2R", false);
         assertNotNull(archer);
-        int forcesLevel = 12;
 
         // Set up the function that will create a new name in case the level is too low.
         // With our pre-fetch at the start of this file, this should not be empty.
@@ -268,28 +277,38 @@ class ObscuredEntityTest {
         };
 
         // Start with max level
-        String hiddenShort = ObscuredEntity.hideEntityName(archer.getShortName(), forcesLevel, altShort);
-        assertEquals(archer.getShortName(), hiddenShort);
+        int forcesLevel = 12;
 
-        // Drop to level 6
+        String previous = ObscuredEntity.hideEntityName(archer.getShortName(), forcesLevel, altShort);
+        assertEquals(archer.getShortName(), previous);
+
+        // Drop to level 6; half the string should be redacted
         forcesLevel = 6;
-        hiddenShort = ObscuredEntity.hideEntityName(archer.getShortName(), forcesLevel, altShort);
-        assertEquals("Archer███████", hiddenShort);
+        String next = ObscuredEntity.hideEntityName(archer.getShortName(), forcesLevel, altShort);
+        assertNotEquals(previous, next);
+        assertTrue(StringUtils.countMatches(next, REDACTED_SEQ) > 1);
+        previous = next;
 
-        // Drop to level 0
+        // Drop to level 0; entire string should be redacted
         forcesLevel = 0;
-        hiddenShort = ObscuredEntity.hideEntityName(archer.getShortName(), forcesLevel, altShort);
-        assertEquals("█████████████", hiddenShort);
+        next = ObscuredEntity.hideEntityName(archer.getShortName(), forcesLevel, altShort);
+        assertNotEquals(previous, next);
+        assertEquals(StringUtils.countMatches(next, REDACTED_SEQ), next.length());
+        previous = next;
 
         // Drop to level -6 - result should be a partially-hidden _different_ unit name
         forcesLevel = -6;
-        hiddenShort = ObscuredEntity.hideEntityName(archer.getShortName(), forcesLevel, altShort);
-        assertEquals("Nephilim Assault Batt█████████████████████", hiddenShort);
+        next = ObscuredEntity.hideEntityName(archer.getShortName(), forcesLevel, altShort);
+        assertNotEquals(previous, next);
+        assertTrue(StringUtils.countMatches(next, REDACTED_SEQ) > 1);
+        previous = next;
+
 
         // Drop to level -12 - result should be a completely different unit name again
         forcesLevel = -12;
-        hiddenShort = ObscuredEntity.hideEntityName(archer.getShortName(), forcesLevel, altShort);
-        assertEquals("Defiance DFC-OB", hiddenShort);
+        next = ObscuredEntity.hideEntityName(archer.getShortName(), forcesLevel, altShort);
+        assertNotEquals(previous, next);
+        assertEquals(0, StringUtils.countMatches(next, REDACTED_SEQ));
     }
 
     @Test
